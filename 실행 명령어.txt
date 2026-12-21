@@ -1,0 +1,13 @@
+<backend 실행>
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --env-file .env
+
+<frontend 실행>
+cd frontend
+npm run dev
+
+<tailscale 설정>
+tailscale serve --bg 3000
+tailscale serve status
+
+tailscale status
+tailscale serve status
