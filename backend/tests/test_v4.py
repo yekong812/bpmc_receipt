@@ -472,6 +472,27 @@ def test_event_receipt_exports_can_filter_by_date(client):
         assert "red.png" in output.read("receipts_summary.csv").decode("utf-8-sig")
 
 
+def test_ppt_date_without_time(client):
+    from backend.app.db import SessionLocal
+    from backend.app.models import Receipt
+
+    event = create(client)
+    receipt = upload(client, event)
+    with SessionLocal() as db:
+        row = db.get(Receipt, receipt["id"])
+        row.transaction_at = "2026-11-08"
+        row.final_amount_krw = 5000
+        row.ocr_status = "확인됨"
+        db.commit()
+    url = f"/api/events/{event['id']}/receipts/export-pptx?draft=true"
+    rejected = client.get(url)
+    assert rejected.status_code == 422
+    assert "거래 시간" in rejected.json()["detail"]
+    output = client.get(url + "&include_unverified=true")
+    slide = Presentation(io.BytesIO(output.content)).slides[0]
+    assert any("2026-11-08 시간 미확인" in s.text for s in slide.shapes if s.has_text_frame)
+
+
 def test_ppt_unverified_and_corrupt_file_errors(client):
     from backend.app.db import STORAGE
     from backend.app.models import Receipt

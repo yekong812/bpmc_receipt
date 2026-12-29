@@ -1,6 +1,7 @@
 const config = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   experimental: {
+    proxyTimeout: 300_000,
     middlewareClientMaxBodySize: "64mb",
   },
   async rewrites() {

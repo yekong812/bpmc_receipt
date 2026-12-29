@@ -91,8 +91,12 @@ export async function api<T>(
 export async function download(path: string, name: string) {
   const r = await fetch(`/api${path}`);
   if (!r.ok) {
-    const e = await r.json();
-    throw new Error(e.detail);
+    const error = await r.json().catch(() => null);
+    throw new Error(
+      typeof error?.detail === "string"
+        ? error.detail
+        : `파일을 다운로드하지 못했습니다(HTTP ${r.status}). 서버 연결을 확인하고 다시 시도해 주세요.`,
+    );
   }
   const u = URL.createObjectURL(await r.blob());
   const a = document.createElement("a");

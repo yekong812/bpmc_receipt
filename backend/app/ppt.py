@@ -28,16 +28,20 @@ def select_receipts(snapshot, from_date="", to_date="", include_unverified=False
         day = (r.get("transaction_at") or "")[:10]
         if day and ((from_date and day < from_date) or (to_date and day > to_date)):
             continue
-        unknown = (
-            not r.get("transaction_at")
-            or len(r["transaction_at"]) < 16
-            or r.get("final_amount_krw") is None
-            or r["ocr_status"] != "확인됨"
-        )
-        if unknown and not include_unverified:
+        missing = []
+        if not day:
+            missing.append("거래일시")
+        elif len(r["transaction_at"]) < 16:
+            missing.append("거래 시간")
+        if r.get("final_amount_krw") is None:
+            missing.append("금액")
+        if r["ocr_status"] != "확인됨":
+            missing.append("검토 상태")
+        if missing and not include_unverified:
             raise HTTPException(
                 422,
-                f"영수증 #{r['receipt_number']}의 날짜·시간·금액·검토 상태를 확인하거나 미확인 포함 옵션을 선택하세요.",
+                f"영수증 #{r['receipt_number']}의 {'·'.join(missing)}을 확인하거나 "
+                "‘PPT 미확인 영수증 포함’을 선택하세요.",
             )
         selected.append(r)
     return sorted(
@@ -113,11 +117,14 @@ def generate_ppt(snapshot, from_date="", to_date="", include_unverified=False, p
             try:
                 with Image.open(io.BytesIO(raw)) as source:
                     image = ImageOps.exif_transpose(source).convert("RGB")
-                    image.load()
                     image.thumbnail((2200, 3000))
+                    image.info.clear()  # Do not embed camera or location metadata in exports.
                     size = image.size
                     converted = io.BytesIO()
-                    image.save(converted, format="PNG")
+                    if source.format == "JPEG":
+                        image.save(converted, format="JPEG", quality=92)
+                    else:
+                        image.save(converted, format="PNG")
                     converted.seek(0)
             except Exception as exc:
                 raise HTTPException(
@@ -140,6 +147,8 @@ def generate_ppt(snapshot, from_date="", to_date="", include_unverified=False, p
                 else "금액 미확인"
             )
             stamp = (r.get("transaction_at") or "거래일시 미확인").replace("T", " ")
+            if len(r.get("transaction_at") or "") == 10:
+                stamp += " 시간 미확인"
             caption = (
                 f"영수증 #{r['receipt_number']} · {amount} · {stamp}\n"
                 f"{r.get('merchant') or '구매처 미확인'}"
