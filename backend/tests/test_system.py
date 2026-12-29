@@ -63,6 +63,26 @@ def image_zip(entries=None):
     return out.getvalue()
 
 
+def test_mpo_receipt(client):
+    from backend.app.receipts import unpack_images
+
+    buf = io.BytesIO()
+    Image.new("RGB", (16, 20), "white").save(
+        buf, "MPO", save_all=True, append_images=[Image.new("RGB", (8, 8))]
+    )
+    data = buf.getvalue()
+    [(name, suffix, raw, _)] = unpack_images(image_zip([("phone.JPG", data)]))
+    assert (name, suffix) == ("phone.JPG", ".jpg")
+    with Image.open(io.BytesIO(raw)) as photo:
+        assert photo.format == "JPEG" and photo.size == (16, 20)
+        assert photo.getpixel((0, 0)) == (255, 255, 255)
+    event = create(client)
+    response = client.post(
+        f"/api/events/{event['id']}/receipts/upload", files={"file": ("photo.mpo", data)}
+    )
+    assert response.status_code == 200, response.text
+
+
 def upload(c, e, data=None):
     r = c.post(
         f"/api/events/{e['id']}/receipts/upload",

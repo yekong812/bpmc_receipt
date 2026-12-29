@@ -671,7 +671,7 @@ async def receipt_upload(
     scope = get(db, Event, event_id)
     data = await read_upload(file, MAX_ZIP)
     try:
-        if (file.filename or "").lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+        if (file.filename or "").lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".mpo")):
             if len(data) > MAX_IMAGE:
                 raise ValueError(f"이미지 한 장은 {MAX_IMAGE // 1024**2}MB까지 지원합니다.")
             wrapped = io.BytesIO()

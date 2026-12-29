@@ -16,6 +16,24 @@ MAX_ZIP_ENTRIES = 400
 Image.MAX_IMAGE_PIXELS = 40_000_000
 
 
+def primary_jpeg(raw, im):
+    """Keep the first JPEG and its EXIF, removing the MPO index without recompression."""
+    end = im.mpinfo[0xB002][0]["Size"]
+    primary = raw[:end]
+    for marker, payload in im.applist:
+        if marker == "APP2" and payload.startswith(b"MPF\x00"):
+            segment = b"\xff\xe2" + (len(payload) + 2).to_bytes(2, "big") + payload
+            if end > len(raw) or not primary.endswith(b"\xff\xd9") or primary.count(segment) != 1:
+                break
+            jpeg = primary.replace(segment, b"", 1)
+            with Image.open(io.BytesIO(jpeg)) as photo:
+                if photo.format != "JPEG" or photo.size != im.size:
+                    break
+                photo.load()
+            return jpeg
+    raise ValueError("MPO의 첫 번째 JPEG 사진을 읽을 수 없습니다.")
+
+
 def unpack_images(data):
     if len(data) > MAX_ZIP:
         raise ValueError(f"ZIP은 {MAX_ZIP // 1024**2}MB까지 업로드할 수 있습니다.")
@@ -39,7 +57,7 @@ def unpack_images(data):
             if info.is_dir() or "__MACOSX" in path.parts or path.name.startswith("."):
                 continue
             suffix = path.suffix.lower()
-            if suffix not in [".jpg", ".jpeg", ".png", ".webp"]:
+            if suffix not in [".jpg", ".jpeg", ".png", ".webp", ".mpo"]:
                 raise ValueError(f"지원하지 않는 파일: {path.name}")
             if len(images) >= MAX_IMAGES:
                 raise ValueError(f"영수증은 최대 {MAX_IMAGES}장까지 업로드할 수 있습니다.")
@@ -54,10 +72,14 @@ def unpack_images(data):
             with warnings.catch_warnings():
                 warnings.simplefilter("error", Image.DecompressionBombWarning)
                 with Image.open(io.BytesIO(raw)) as im:
-                    if im.format not in ["JPEG", "PNG", "WEBP"]:
-                        raise ValueError("이미지 확장자와 실제 형식을 확인하세요.")
-                    actual = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}[im.format]
-                    im.verify()
+                    if im.format == "MPO":
+                        raw = primary_jpeg(raw, im)
+                        actual = ".jpg"
+                    else:
+                        if im.format not in ["JPEG", "PNG", "WEBP"]:
+                            raise ValueError(f"지원하지 않는 이미지 형식: {path.name} ({im.format})")
+                        actual = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}[im.format]
+                        im.verify()
             images.append((path.name, actual, raw, hashlib.sha256(raw).hexdigest()))
     if not images:
         raise ValueError("ZIP에 지원하는 영수증 이미지가 없습니다.")

@@ -332,7 +332,7 @@ export default function ReceiptManager({
             hidden
             ref={input}
             type="file"
-            accept=".zip,.jpg,.jpeg,.png,.webp"
+            accept=".zip,.jpg,.jpeg,.png,.webp,.mpo"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f)
@@ -460,7 +460,7 @@ export default function ReceiptManager({
         </div>
       </div>
       <p className="muted small">
-        JPG·PNG·WebP / ZIP당 최대 300장, 60MB (압축 해제 후 총 250MB) · 이미지
+        JPG·PNG·WebP·MPO(첫 사진만) / ZIP당 최대 300장, 60MB (압축 해제 후 총 250MB) · 이미지
         한 장당 최대 20MB · 개별 이미지 업로드 가능 · 날짜·금액을 확인하고
         영수증을 연결하세요. 분석 후 지출 초안을 자동 생성하며 최종 확정은
         사용자만 할 수 있습니다. 분석할 영수증을 체크한 뒤 분석을 시작하세요.

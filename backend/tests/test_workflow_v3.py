@@ -191,6 +191,19 @@ def test_exclude_duplicate_and_body_limit(client):
     )
 
 
+def test_receipt_multipart_size_allowance(client):
+    from backend.app.receipts import MAX_ZIP
+
+    c = client
+    event = create(c)
+    url = f"/api/events/{event['id']}/receipts/upload"
+    files = {"file": ("receipt.zip", image_zip())}
+    response = c.post(url, files=files, headers={"content-length": str(MAX_ZIP + 512)})
+    assert response.status_code == 200
+    response = c.post(url, files=files, headers={"content-length": str(MAX_ZIP + 1024**2 + 1)})
+    assert response.status_code == 413
+
+
 def test_restore_excluded_receipt_to_pending_or_review(client):
     c = client
     e = create(c)
